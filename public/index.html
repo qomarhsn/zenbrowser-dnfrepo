@@ -1,152 +1,648 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Zen Browser DNF Repository</title>
-    <!-- Load Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Load Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <style>
-        /* Define a truly dark base color and use Inter font */
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #000000; /* True Black */
-        }
-        /* Custom styles for the code block */
-        .code-block {
-            position: relative;
-            background-color: #1a1a1a; /* Darker than card background */
-            border-radius: 0.5rem;
-            padding: 1rem;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-        }
-        .code-block pre {
-            white-space: pre-wrap;
-            word-break: break-all;
-            margin: 0;
-            padding-right: 4rem; /* Space for the copy button */
-        }
-        .copy-btn {
-            position: absolute;
-            top: 0.75rem;
-            right: 0.75rem;
-            background-color: #0ea5e9; /* Tailwind bg-sky-500 */
-            color: white;
-            padding: 0.25rem 0.5rem;
-            border-radius: 0.375rem;
-            font-size: 0.875rem;
-            font-weight: 600;
-            transition: background-color 0.15s ease-in-out;
-            border: none;
-            cursor: pointer;
-        }
-        .copy-btn:hover {
-            background-color: #0284c7; /* Tailwind bg-sky-600 */
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="text-scale" content="scale">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000">
+  <title>Zen Browser DNF Repository</title>
+  <meta name="description" content="Daily GPG-signed RPMs for Zen Browser on Fedora, RHEL, CentOS, x86_64, and aarch64.">
+  <meta property="og:title" content="Zen Browser DNF Repository">
+  <meta property="og:description" content="Automated GPG-signed Fedora packages for Zen Browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://zenbrowser-dnfrepo.qomarhsn.com/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap">
 
-        /* Ensure smooth transitions on focus */
-        *:focus {
-            outline-offset: 2px;
-            outline: 2px solid #0ea5e9; /* Tailwind ring-sky-500 */
-        }
-    </style>
-    <script>
-        // Function to copy the code block content
-        function copyToClipboard(button, targetId) {
-            const preElement = document.getElementById(targetId);
-            const textToCopy = preElement.textContent;
+  <script>
+    try {
+      var savedTheme = localStorage.getItem("zen-browser-dnfrepo-theme");
+      document.documentElement.dataset.theme = savedTheme === "light" ? "light" : "dark";
+    } catch (e) {
+      document.documentElement.dataset.theme = "dark";
+    }
+    document.documentElement.style.colorScheme = document.documentElement.dataset.theme;
+    var metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.content = document.documentElement.dataset.theme === "light" ? "#ffffff" : "#000000";
+  </script>
 
-            // Use the fallback method for copying in iframes
-            const tempInput = document.createElement('textarea');
-            tempInput.value = textToCopy;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            
-            try {
-                document.execCommand('copy');
-                button.textContent = 'Copied!';
-                setTimeout(() => {
-                    button.textContent = 'Copy';
-                }, 2000);
-            } catch (err) {
-                console.error('Failed to copy text: ', err);
-                button.textContent = 'Error';
-            }
-            document.body.removeChild(tempInput);
+  <style>
+    @layer reset, base, components;
+
+    @layer reset {
+      html { box-sizing: border-box; }
+      html *,
+      html *::before,
+      html *::after { box-sizing: inherit; }
+      body,
+      h1,
+      h2,
+      h3,
+      p,
+      dl,
+      dd,
+      ol,
+      ul,
+      pre,
+      figure { margin: 0; }
+      ul,
+      ol { padding: 0; }
+      button,
+      input,
+      textarea,
+      select { font: inherit; }
+      button { color: inherit; }
+      img,
+      svg { display: block; max-inline-size: 100%; }
+    }
+
+    @layer base {
+      :root,
+      :root[data-theme="dark"] {
+        --bg: #000;
+        --panel: #0a0a0a;
+        --panel-2: #141414;
+        --line: #262626;
+        --line-strong: #3d3d3d;
+        --code-bg: #050505;
+        --text: #e8e8e8;
+        --muted: #a3a3a3;
+        --faint: #7a7a7a;
+        --inverse-text: #000;
+        --inverse-bg: #e8e8e8;
+
+        --space-1: 0.25rem;
+        --space-2: 0.5rem;
+        --space-3: 0.75rem;
+        --space-4: 1rem;
+        --space-5: 1.25rem;
+        --space-6: 1.5rem;
+        --space-7: 2rem;
+        --space-8: 3rem;
+        --space-9: 4.5rem;
+
+        --step--1: clamp(0.6875rem, 0.67rem + 0.08vw, 0.75rem);
+        --step-0: clamp(0.8125rem, 0.79rem + 0.12vw, 0.875rem);
+        --step-1: clamp(0.875rem, 0.85rem + 0.18vw, 1rem);
+        --control-h: 2.125rem;
+
+        --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+        color-scheme: dark;
+        scrollbar-color: #595959 transparent;
+      }
+
+      :root[data-theme="light"] {
+        --bg: #fff;
+        --panel: #f6f6f6;
+        --panel-2: #ebebeb;
+        --line: #d9d9d9;
+        --line-strong: #b5b5b5;
+        --code-bg: #ededed;
+        --text: #111;
+        --muted: #555;
+        --faint: #767676;
+        --inverse-text: #fff;
+        --inverse-bg: #111;
+
+        color-scheme: light;
+        scrollbar-color: #8a8a8a transparent;
+      }
+
+      html {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-mono);
+        scroll-behavior: smooth;
+        scroll-padding-block-start: 76px;
+      }
+
+      body {
+        min-block-size: 100dvb;
+        background: var(--bg);
+        color: var(--text);
+        font-size: var(--step-0);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+      }
+      a:hover { color: var(--muted); }
+
+      h1,
+      h2,
+      h3 { text-wrap: balance; }
+      p { text-wrap: pretty; }
+      code,
+      pre,
+      kbd { font-family: var(--font-mono); }
+
+      ::selection {
+        background: var(--text);
+        color: var(--bg);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--text);
+        outline-offset: 3px;
+      }
+
+      hr {
+        border: 0;
+        border-block-start: 1px solid var(--line);
+      }
+    }
+
+    @layer components {
+      .sr-only {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      .skip-link {
+        position: fixed;
+        z-index: 100;
+        inset-block-start: var(--space-2);
+        inset-inline-start: var(--space-2);
+        padding: var(--space-2) var(--space-3);
+        background: var(--text);
+        color: var(--bg);
+        transform: translateY(-150%);
+      }
+      .skip-link:focus { transform: none; }
+
+      .container-page {
+        inline-size: min(1100px, calc(100% - 40px));
+        margin-inline: auto;
+      }
+
+      .site-header {
+        position: sticky;
+        z-index: 50;
+        inset-block-start: 0;
+        border-block-end: 1px solid var(--line);
+        background: color-mix(in srgb, var(--bg) 90%, transparent);
+        backdrop-filter: blur(10px);
+      }
+
+      .header-row {
+        display: flex;
+        min-block-size: 56px;
+        padding-block: var(--space-2);
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+      }
+
+      .brand {
+        display: inline-flex;
+        min-block-size: var(--control-h);
+        min-inline-size: 24px;
+        align-items: center;
+        gap: var(--space-2);
+        color: var(--text);
+        font-size: var(--step--1);
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .brand svg { inline-size: 24px; block-size: 24px; }
+      .brand-mark { color: var(--text); }
+
+      .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-3);
+      }
+
+      .header-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-1);
+        list-style: none;
+      }
+
+      .header-nav a,
+      .theme-toggle {
+        display: inline-flex;
+        min-block-size: var(--control-h);
+        min-inline-size: 24px;
+        padding: 0 var(--space-2);
+        align-items: center;
+        justify-content: center;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font-size: var(--step--1);
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .header-nav a:hover,
+      .theme-toggle:hover {
+        border-color: var(--line);
+        background: var(--panel-2);
+        color: var(--text);
+      }
+
+      .theme-toggle { border-color: var(--line); }
+
+      .hero {
+        display: grid;
+        padding-block: var(--space-8) var(--space-9);
+        grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+        gap: var(--space-8);
+        align-items: center;
+      }
+
+      .hero-kicker,
+      .section-note,
+      .card-note,
+      .footer-note {
+        color: var(--muted);
+        font-size: var(--step--1);
+      }
+
+      .hero h1 {
+        margin-block-start: var(--space-4);
+        color: var(--text);
+        font-size: clamp(2rem, 1.2rem + 4vw, 3.5rem);
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+      }
+
+      .hero h1 + p {
+        max-inline-size: 62ch;
+        margin-block-start: var(--space-4);
+        color: var(--muted);
+        font-size: var(--step-1);
+      }
+
+      .badge-list {
+        display: flex;
+        flex-wrap: wrap;
+        margin-block-start: var(--space-6);
+        gap: var(--space-2);
+        list-style: none;
+      }
+
+      .badge-list li {
+        padding: var(--space-1) var(--space-3);
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-size: var(--step--1);
+      }
+
+      .hero-panel {
+        padding: var(--space-5);
+        border: 1px solid var(--line);
+        background: var(--panel);
+      }
+
+      .hero-panel h2 {
+        margin-block-end: var(--space-3);
+        font-size: var(--step-1);
+        font-weight: 600;
+      }
+
+      .hero-panel pre {
+        margin-block-start: var(--space-4);
+        padding: var(--space-3);
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        background: var(--code-bg);
+        color: var(--muted);
+        font-size: var(--step--1);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .hero-panel .copy-button { margin-block-start: var(--space-3); }
+      .hero-panel p { margin-block-start: var(--space-4); color: var(--muted); }
+
+      .zen-logo {
+        inline-size: 120px;
+        block-size: 120px;
+        margin-block-end: var(--space-5);
+        color: var(--text);
+      }
+
+      section[id] { scroll-margin-block-start: 76px; }
+
+      .section {
+        padding-block: var(--space-9);
+        border-block-start: 1px solid var(--line);
+      }
+
+      .section-head {
+        display: flex;
+        max-inline-size: 72ch;
+        margin-block-end: var(--space-6);
+        flex-direction: column;
+        gap: var(--space-2);
+      }
+
+      .section-head h2 {
+        color: var(--text);
+        font-size: clamp(1.5rem, 1rem + 2vw, 2.25rem);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .section-head p { color: var(--muted); }
+
+      .steps {
+        display: grid;
+        max-inline-size: 100%;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-5);
+        list-style: none;
+      }
+
+      .steps > li {
+        min-inline-size: 0;
+        padding: var(--space-5);
+        border: 1px solid var(--line);
+        background: var(--panel);
+      }
+
+      .steps > li::marker { color: var(--muted); }
+
+      .steps h3 {
+        margin-block-end: var(--space-4);
+        font-size: var(--step-1);
+        font-weight: 600;
+      }
+
+      .step-number {
+        display: inline-flex;
+        inline-size: 1.5rem;
+        block-size: 1.5rem;
+        margin-inline-end: var(--space-3);
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--line-strong);
+        color: var(--muted);
+        font-size: var(--step--1);
+      }
+
+      .code-block {
+        position: relative;
+        min-inline-size: 0;
+        margin-block-start: var(--space-4);
+      }
+
+      .code-block pre {
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        padding: var(--space-4);
+        padding-inline-end: var(--space-4);
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        background: var(--code-bg);
+        color: var(--text);
+        font-size: var(--step--1);
+        line-height: 1.55;
+        scrollbar-gutter: stable;
+        tab-size: 2;
+      }
+
+      .code-block pre[data-wrapped] {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .copy-button {
+        display: inline-flex;
+        min-block-size: var(--control-h);
+        min-inline-size: 24px;
+        padding: 0 var(--space-3);
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--line-strong);
+        background: var(--panel-2);
+        color: var(--text);
+        font-size: var(--step--1);
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .copy-button:hover { border-color: var(--text); background: var(--panel); }
+      .copy-button[data-copied] { background: var(--text); color: var(--bg); }
+      .copy-button[data-failed] { border-color: var(--text); }
+
+      .code-toolbar {
+        display: flex;
+        margin-block-end: var(--space-2);
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+      }
+
+      .code-label,
+      .copy-status {
+        color: var(--muted);
+        font-size: var(--step--1);
+      }
+
+      .copy-status { min-block-size: 1.5em; margin-block-start: var(--space-2); }
+
+      .package-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+        gap: var(--space-4);
+      }
+
+      .package-item {
+        min-inline-size: 0;
+        padding: var(--space-4);
+        border: 1px solid var(--line);
+        background: var(--panel);
+      }
+
+      .package-item h3 {
+        margin-block-end: var(--space-3);
+        font-size: var(--step-1);
+        font-weight: 600;
+      }
+
+      .package-item dl { display: grid; gap: var(--space-3); }
+      .package-item dt { color: var(--muted); font-size: var(--step--1); }
+      .package-item dd { margin-block-start: var(--space-1); color: var(--text); overflow-wrap: anywhere; }
+
+      .repository-table-wrap { overflow-x: auto; }
+      .repository-list {
+        border: 1px solid var(--line);
+        background: var(--panel);
+      }
+      .repository-list > div {
+        display: grid;
+        padding: var(--space-3) var(--space-4);
+        border-block-end: 1px solid var(--line);
+        grid-template-columns: minmax(160px, 0.4fr) minmax(0, 1fr);
+        gap: var(--space-4);
+      }
+      .repository-list > div:last-child { border-block-end: 0; }
+      .repository-list dt { color: var(--muted); }
+      .repository-list dd { color: var(--text); overflow-wrap: anywhere; }
+
+      .repository-links { margin-block-start: var(--space-5); }
+
+      .links-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: var(--space-4);
+        list-style: none;
+      }
+
+      .links-list a {
+        display: block;
+        padding: var(--space-4);
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--text);
+        text-decoration: none;
+      }
+      .links-list a:hover { border-color: var(--text); }
+      .links-list span { display: block; margin-block-start: var(--space-2); color: var(--muted); font-size: var(--step--1); }
+
+      .site-footer {
+        padding-block: var(--space-5) var(--space-8);
+        border-block-start: 1px solid var(--line);
+      }
+
+      .footer-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-3) var(--space-5);
+        color: var(--faint);
+        font-size: var(--step--1);
+      }
+
+      .footer-note { max-inline-size: 80ch; margin-block-start: var(--space-5); }
+
+      @media (max-width: 760px) {
+        .container-page { inline-size: min(100% - 28px, 1100px); }
+        .hero {
+          padding-block-start: var(--space-7);
+          grid-template-columns: 1fr;
+          gap: var(--space-6);
         }
-    </script>
+        .hero-panel { order: 2; }
+        .zen-logo { inline-size: 88px; block-size: 88px; }
+        .header-nav { gap: 0; }
+        .header-nav a { padding-inline: var(--space-1); }
+        .section { padding-block: var(--space-8); }
+        .steps > li,
+        .package-item { padding: var(--space-4); }
+        .repository-list > div { grid-template-columns: 1fr; gap: var(--space-1); }
+      }
+
+      @media (max-width: 480px) {
+        .header-row { align-items: flex-start; }
+        .header-actions { flex-direction: column; align-items: flex-end; gap: var(--space-1); }
+        .hero h1 { font-size: clamp(1.75rem, 1.2rem + 5vw, 2.5rem); }
+        .code-toolbar { align-items: flex-start; flex-direction: column; }
+      }
+
+      @media (pointer: coarse) {
+        .copy-button,
+        .theme-toggle,
+        .header-nav a { min-block-size: 2.5rem; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    }
+  </style>
 </head>
-<body class="min-h-screen p-4 sm:p-8 text-gray-100 antialiased">
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
 
-    <div class="max-w-4xl mx-auto space-y-8">
+  <header class="site-header">
+    <div class="container-page header-row">
+      <a class="brand" href="#content">
+        <svg class="brand-mark" viewBox="0 0 1024 1024" fill="none" aria-hidden="true">
+          <circle cx="512.439" cy="512.44" r="113.02" stroke="#F2F0E3" stroke-width="25.1953"></circle>
+          <circle cx="512.439" cy="512.44" r="197.737" stroke="#F2F0E3" stroke-width="41.9922"></circle>
+          <circle cx="512.439" cy="512.44" r="298.266" stroke="#F2F0E3" stroke-width="58.7891"></circle>
+        </svg>
+        Zen Browser DNF
+      </a>
+      <div class="header-actions">
+        <nav aria-label="Primary">
+          <ul class="header-nav">
+            <li><a href="#setup">Setup</a></li>
+            <li><a href="#package">Package</a></li>
+            <li><a href="#repository">Repository</a></li>
+            <li><a href="https://github.com/qomarhsn/zenbrowser-dnfrepo">Automation</a></li>
+          </ul>
+        </nav>
+        <button type="button" class="theme-toggle" data-theme-toggle>Light</button>
+      </div>
+    </div>
+  </header>
 
-        <!-- Header Section -->
-        <header class="text-center mb-10 p-6 rounded-xl bg-zinc-900 shadow-2xl shadow-sky-900/10">
-            <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-sky-400 mb-2 flex items-center justify-center">
-                <!-- Custom SVG Logo Implementation -->
-                <svg class="h-12 w-12 mr-3" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <!-- Simplified logo to keep only the circular elements -->
-                    <circle cx="512.439" cy="512.44" r="113.02" stroke="#F2F0E3" stroke-width="25.1953"/>
-                    <circle cx="512.439" cy="512.44" r="197.737" stroke="#F2F0E3" stroke-width="41.9922"/>
-                    <circle cx="512.439" cy="512.44" r="298.266" stroke="#F2F0E3" stroke-width="58.7891"/>
-                </svg>
-                Zen Browser DNF Repository
-            </h1>
-            <p class="text-lg sm:text-xl text-gray-400">
-                Automated, GPG-signed Fedora/RHEL/CentOS package for Zen Browser
-            </p>
-            <div class="mt-4 flex flex-wrap justify-center gap-3">
-                <span class="px-3 py-1 text-sm font-semibold rounded-full bg-sky-600 text-white flex items-center">
-                    <i class="fas fa-robot mr-2"></i> Automated
-                </span>
-                <span class="px-3 py-1 text-sm font-semibold rounded-full bg-green-600 text-white flex items-center">
-                    <i class="fas fa-lock mr-2"></i> GPG Signed
-                </span>
-                <span class="px-3 py-1 text-sm font-semibold rounded-full bg-zinc-700 text-gray-300 flex items-center">
-                    <i class="fas fa-box-open mr-2"></i> RPM Package
-                </span>
-                <span class="px-3 py-1 text-sm font-semibold rounded-full bg-sky-600 text-white flex items-center">
-                    <i class="fas fa-sync-alt mr-2"></i> Auto-Updated
-                </span>
-            </div>
-        </header>
+  <main id="content" class="container-page" tabindex="-1">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="hero-kicker">Fedora, RHEL, CentOS</p>
+        <h1 id="page-title">Zen Browser DNF Repository</h1>
+        <p>
+          Daily GPG-signed RPMs for Zen Browser, automatically rebuilt when a new upstream release is published.
+          Install on Fedora, RHEL, and CentOS on x86_64 or aarch64.
+        </p>
+        <ul class="badge-list" aria-label="Repository features">
+          <li>Automated</li>
+          <li>GPG signed</li>
+          <li>Repository metadata signed</li>
+          <li>x86_64 + aarch64</li>
+          <li>Wayland</li>
+        </ul>
+      </div>
 
-        <!-- Quick Setup Card -->
-        <section class="card bg-zinc-900 p-6 rounded-xl shadow-lg border border-sky-600/50">
-            <div class="card-header mb-6">
-                <h2 class="text-3xl font-bold text-sky-400 flex items-center">
-                    <i class="fas fa-bolt mr-3"></i> Quick Setup
-                </h2>
-                <p class="text-gray-400 mt-1">Add the repository and install Zen Browser in 4 simple steps</p>
-            </div>
-
-            <div class="space-y-6">
-                
-                <!-- Step 1 -->
-                <div class="card bg-zinc-800/50 p-4 rounded-lg border border-zinc-700">
-                    <h3 class="text-xl font-semibold mb-3 flex items-center text-gray-200">
-                        <span class="step-number w-8 h-8 flex items-center justify-center bg-sky-600 text-white rounded-full font-bold text-sm mr-3 flex-shrink-0">1</span>
-                        Import GPG Key
-                    </h3>
-                    <!-- Code Block uses custom background for contrast -->
-                    <div class="code-block text-sm">
-                        <button class="copy-btn" onclick="copyToClipboard(this, 'gpg-import')">Copy</button>
-                        <pre id="gpg-import">sudo rpm --import https://zenbrowser-dnfrepo.qomarhsn.com/RPM-GPG-KEY-zen-browser</pre>
-                    </div>
-                </div>
-
-                <!-- Step 2 -->
-                <div class="card bg-zinc-800/50 p-4 rounded-lg border border-zinc-700">
-                    <h3 class="text-xl font-semibold mb-3 flex items-center text-gray-200">
-                        <span class="step-number w-8 h-8 flex items-center justify-center bg-sky-600 text-white rounded-full font-bold text-sm mr-3 flex-shrink-0">2</span>
-                        Add Repository
-                    </h3>
-                    <!-- Code Block uses custom background for contrast -->
-                    <div class="code-block text-sm">
-                        <button class="copy-btn" onclick="copyToClipboard(this, 'repo-config')">Copy</button>
-                        <pre id="repo-config">sudo tee /etc/yum.repos.d/zen-browser.repo > /dev/null << 'REPO'
+      <aside class="hero-panel" aria-labelledby="quick-setup-title">
+        <svg class="zen-logo" viewBox="0 0 1024 1024" fill="none" aria-hidden="true">
+          <circle cx="512.439" cy="512.44" r="113.02" stroke="currentColor" stroke-width="25.1953"></circle>
+          <circle cx="512.439" cy="512.44" r="197.737" stroke="currentColor" stroke-width="41.9922"></circle>
+          <circle cx="512.439" cy="512.44" r="298.266" stroke="currentColor" stroke-width="58.7891"></circle>
+        </svg>
+        <h2 id="quick-setup-title">Quick setup</h2>
+        <div class="copy-block">
+          <pre id="quick-setup" data-wrapped><code>sudo rpm --import https://zenbrowser-dnfrepo.qomarhsn.com/RPM-GPG-KEY-zen-browser
+sudo tee /etc/yum.repos.d/zen-browser.repo &gt; /dev/null &lt;&lt; 'REPO'
 [zen-browser]
 name=Zen Browser
 baseurl=https://zenbrowser-dnfrepo.qomarhsn.com/
@@ -156,111 +652,277 @@ repo_gpgcheck=1
 gpgkey=https://zenbrowser-dnfrepo.qomarhsn.com/RPM-GPG-KEY-zen-browser
 skip_if_unavailable=True
 metadata_expire=6h
-REPO</pre>
-                    </div>
-                </div>
+REPO
+sudo dnf clean all
+sudo dnf install -y zen-browser</code></pre>
+          <button type="button" class="copy-button" command="--copy" commandfor="quick-setup">Copy setup</button>
+          <p class="copy-status" role="status"></p>
+        </div>
+      </aside>
+    </section>
 
-                <!-- Step 3 -->
-                <div class="card bg-zinc-800/50 p-4 rounded-lg border border-zinc-700">
-                    <h3 class="text-xl font-semibold mb-3 flex items-center text-gray-200">
-                        <span class="step-number w-8 h-8 flex items-center justify-center bg-sky-600 text-white rounded-full font-bold text-sm mr-3 flex-shrink-0">3</span>
-                        Install Zen Browser
-                    </h3>
-                    <div class="code-block text-sm">
-                        <button class="copy-btn" onclick="copyToClipboard(this, 'install-cmd')">Copy</button>
-                        <pre id="install-cmd">sudo dnf clean all
-sudo dnf install -y zen-browser</pre>
-                    </div>
-                </div>
+    <section class="section" id="setup" aria-labelledby="setup-title">
+      <div class="section-head">
+        <h2 id="setup-title">Install on Fedora</h2>
+        <p>Import the repository key, add the repository, install the package, then launch Zen Browser. Updates use the normal DNF upgrade workflow.</p>
+      </div>
 
-                <!-- Step 4 -->
-                <div class="card bg-zinc-800/50 p-4 rounded-lg border border-zinc-700">
-                    <h3 class="text-xl font-semibold mb-3 flex items-center text-gray-200">
-                        <span class="step-number w-8 h-8 flex items-center justify-center bg-sky-600 text-white rounded-full font-bold text-sm mr-3 flex-shrink-0">4</span>
-                        Launch & Update
-                    </h3>
-                    <div class="code-block text-sm">
-                        <button class="copy-btn" onclick="copyToClipboard(this, 'launch-cmd')">Copy</button>
-                        <pre id="launch-cmd"># Launch Zen Browser
-zen-browser
-
-# Or update to latest version
-sudo dnf upgrade -y zen-browser</pre>
-                    </div>
-                </div>
+      <ol class="steps" role="list">
+        <li>
+          <h3><span class="step-number" aria-hidden="true">1</span> Import GPG key</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span class="code-label">Shell</span>
+              <button type="button" class="copy-button" command="--copy" commandfor="gpg-import">Copy key</button>
             </div>
-        </section>
+            <pre id="gpg-import" role="region" aria-label="Import GPG key command" tabindex="0"><code>sudo rpm --import https://zenbrowser-dnfrepo.qomarhsn.com/RPM-GPG-KEY-zen-browser</code></pre>
+            <p class="copy-status" role="status"></p>
+          </div>
+        </li>
 
-        <!-- Package Information Card -->
-        <section class="card bg-zinc-900 p-6 rounded-xl shadow-lg border border-sky-600/50">
-            <div class="card-header mb-6">
-                <h2 class="text-3xl font-bold text-sky-400 flex items-center">
-                    <i class="fas fa-cubes mr-3"></i> Package Information
-                </h2>
-                <p class="text-gray-400 mt-1">Details about the Zen Browser RPM package</p>
+        <li>
+          <h3><span class="step-number" aria-hidden="true">2</span> Add repository</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span class="code-label">Shell + repo</span>
+              <button type="button" class="copy-button" command="--copy" commandfor="repo-config">Copy repo</button>
             </div>
-            
-            <!-- Grid layout for package info -->
-            <div class="info-grid grid grid-cols-1 sm:grid-cols-2 gap-4">
-                
-                <!-- Installation Path -->
-                <div class="info-item bg-zinc-800/50 p-3 rounded-lg border border-zinc-700">
-                    <div class="info-label text-sm font-medium text-sky-400 flex items-center"><i class="fas fa-folder mr-2"></i> Installation Path</div>
-                    <div class="info-value mt-1 font-mono text-gray-300 break-words">/opt/zen-browser</div>
-                </div>
+            <pre id="repo-config" role="region" aria-label="Add repository command" tabindex="0"><code>sudo tee /etc/yum.repos.d/zen-browser.repo &gt; /dev/null &lt;&lt; 'REPO'
+[zen-browser]
+name=Zen Browser
+baseurl=https://zenbrowser-dnfrepo.qomarhsn.com/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://zenbrowser-dnfrepo.qomarhsn.com/RPM-GPG-KEY-zen-browser
+skip_if_unavailable=True
+metadata_expire=6h
+REPO</code></pre>
+            <p class="copy-status" role="status"></p>
+          </div>
+        </li>
 
-                <!-- Binary Symlink -->
-                <div class="info-item bg-zinc-800/50 p-3 rounded-lg border border-zinc-700">
-                    <div class="info-label text-sm font-medium text-sky-400 flex items-center"><i class="fas fa-link mr-2"></i> Binary Symlink</div>
-                    <div class="info-value mt-1 font-mono text-gray-300 break-words">/usr/bin/zen</div>
-                </div>
-
-                <!-- Launcher Script -->
-                <div class="info-item bg-zinc-800/50 p-3 rounded-lg border border-zinc-700">
-                    <div class="info-label text-sm font-medium text-sky-400 flex items-center"><i class="fas fa-file-code mr-2"></i> Launcher Script</div>
-                    <div class="info-value mt-1 font-mono text-gray-300 break-words">/usr/bin/zen-browser</div>
-                </div>
-
-                <div class="info-item bg-zinc-800/50 p-3 rounded-lg border border-zinc-700">
-                    <div class="info-label text-sm font-medium text-sky-400 flex items-center"><i class="fas fa-microchip mr-2"></i> Architecture</div>
-                    <div class="info-value mt-1 font-mono text-gray-300 break-words">x86_64, aarch64</div>
-                </div>
-
-                <!-- Desktop Entry -->
-                <div class="info-item bg-zinc-800/50 p-3 rounded-lg border border-zinc-700">
-                    <div class="info-label text-sm font-medium text-sky-400 flex items-center"><i class="fas fa-desktop mr-2"></i> Desktop Entry</div>
-                    <div class="info-value mt-1 font-mono text-gray-300 break-words">/usr/share/applications/zen-browser.desktop</div>
-                </div>
-
-                <!-- Icon -->
-                <div class="info-item bg-zinc-800/50 p-3 rounded-lg border border-zinc-700">
-                    <div class="info-label text-sm font-medium text-sky-400 flex items-center"><i class="fas fa-image mr-2"></i> Icon</div>
-                    <div class="info-value mt-1 font-mono text-gray-300 break-words">/usr/share/pixmaps/zen-browser.png</div>
-                </div>
-
+        <li>
+          <h3><span class="step-number" aria-hidden="true">3</span> Install Zen Browser</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span class="code-label">Shell</span>
+              <button type="button" class="copy-button" command="--copy" commandfor="install-cmd">Copy install</button>
             </div>
-        </section>
+            <pre id="install-cmd" role="region" aria-label="Install Zen Browser commands" tabindex="0"><code>sudo dnf clean all
+sudo dnf install -y zen-browser</code></pre>
+            <p class="copy-status" role="status"></p>
+          </div>
+        </li>
 
-        <!-- Footer -->
-        <footer class="text-center pt-8 border-t border-zinc-700 text-gray-400">
-            <div class="footer-links flex flex-wrap justify-center gap-4 mb-4 text-sm font-medium">
-                <a href="https://github.com/zen-browser/desktop" class="hover:text-sky-400 transition duration-150 flex items-center">
-                    <i class="fas fa-globe mr-1"></i> Zen Browser
-                </a>
-                <a href="https://github.com/qomarhsn/zenbrowser-dnfrepo" class="hover:text-sky-400 transition duration-150 flex items-center">
-                    <i class="fas fa-robot mr-1"></i> Automation
-                </a>
-                <a href="https://github.com/qomarhsn/zenbrowser-dnfrepo/actions" class="hover:text-sky-400 transition duration-150 flex items-center">
-                    <i class="fas fa-cogs mr-1"></i> Build Status
-                </a>
+        <li>
+          <h3><span class="step-number" aria-hidden="true">4</span> Launch and update</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span class="code-label">Shell</span>
+              <button type="button" class="copy-button" command="--copy" commandfor="launch-cmd">Copy launch</button>
             </div>
-            <div class="text-xs">
-                Maintained by <a href="https://github.com/qomarhsn" class="text-sky-400 hover:text-sky-300 transition duration-150">Qomarul Hasan (@qomarhsn)</a> for personal use, but available for use by anyone.
-                <br>
-                <small class="block mt-1">All packaging and deployment automated via GitHub Actions</small>
-            </div>
-        </footer>
+            <pre id="launch-cmd" role="region" aria-label="Launch and update commands" tabindex="0"><code>zen-browser
+# Convenience symlink
+zen
 
+# Update
+sudo dnf upgrade -y zen-browser</code></pre>
+            <p class="copy-status" role="status"></p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section" id="package" aria-labelledby="package-title">
+      <div class="section-head">
+        <h2 id="package-title">Package information</h2>
+        <p>The RPM installs Zen Browser under <code>/opt/zen-browser</code>, with a launcher, convenience symlink, desktop entry, icon, and system integration.</p>
+      </div>
+
+      <div class="package-grid">
+        <article class="package-item">
+          <h3>Installation</h3>
+          <dl>
+            <div><dt>Package</dt><dd><code>zen-browser</code></dd></div>
+            <div><dt>Installation path</dt><dd><code>/opt/zen-browser</code></dd></div>
+            <div><dt>Primary launcher</dt><dd><code>/usr/bin/zen-browser</code></dd></div>
+            <div><dt>Convenience symlink</dt><dd><code>/usr/bin/zen</code> → <code>zen-browser</code></dd></div>
+          </dl>
+        </article>
+
+        <article class="package-item">
+          <h3>Desktop</h3>
+          <dl>
+            <div><dt>Desktop entry</dt><dd><code>/usr/share/applications/zen-browser.desktop</code></dd></div>
+            <div><dt>Icon</dt><dd><code>/usr/share/pixmaps/zen-browser.png</code></dd></div>
+            <div><dt>Wayland</dt><dd>Enabled when supported</dd></div>
+            <div><dt>Application menu</dt><dd>Zen Browser</dd></div>
+          </dl>
+        </article>
+
+        <article class="package-item">
+          <h3>Platforms</h3>
+          <dl>
+            <div><dt>Architectures</dt><dd><code>x86_64</code>, <code>aarch64</code></dd></div>
+            <div><dt>Systems</dt><dd>Fedora, RHEL, CentOS</dd></div>
+            <div><dt>License</dt><dd>Repository automation: MIT; Zen Browser: MPL-2.0</dd></div>
+            <div><dt>Maintained by</dt><dd><a href="https://github.com/qomarhsn">Qomarul Hasan</a></dd></div>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="repository" aria-labelledby="repository-title">
+      <div class="section-head">
+        <h2 id="repository-title">Repository details</h2>
+        <p>Packages and repository metadata are GPG-signed. Signing keys are verified before deployment; package and metadata integrity checks are enabled in the installation instructions.</p>
+      </div>
+
+      <div class="repository-table-wrap">
+        <dl class="repository-list">
+          <div><dt>Base URL</dt><dd><code>https://zenbrowser-dnfrepo.qomarhsn.com/</code></dd></div>
+          <div><dt>GPG key</dt><dd><a href="RPM-GPG-KEY-zen-browser">RPM-GPG-KEY-zen-browser</a></dd></div>
+          <div><dt>Package checks</dt><dd><code>gpgcheck=1</code>, <code>repo_gpgcheck=1</code></dd></div>
+          <div><dt>Metadata refresh</dt><dd><code>metadata_expire=6h</code></dd></div>
+          <div><dt>Upstream</dt><dd><a href="https://github.com/zen-browser/desktop">zen-browser/desktop</a></dd></div>
+          <div><dt>Build schedule</dt><dd>Daily; rebuild when upstream publishes a new release</dd></div>
+          <div><dt>Source</dt><dd><a href="https://github.com/qomarhsn/zenbrowser-dnfrepo">qomarhsn/zenbrowser-dnfrepo</a></dd></div>
+          <div><dt>Build status</dt><dd><a href="https://github.com/qomarhsn/zenbrowser-dnfrepo/actions">GitHub Actions</a></dd></div>
+        </dl>
+      </div>
+
+      <ul class="links-list repository-links">
+        <li>
+          <a href="https://zenbrowser-dnfrepo.qomarhsn.com/RPM-GPG-KEY-zen-browser">Download GPG key<span>Public signing key for RPM and repository metadata</span></a>
+        </li>
+        <li>
+          <a href="https://github.com/zen-browser/desktop">Zen Browser<span>Official upstream project, licensed MPL-2.0</span></a>
+        </li>
+        <li>
+          <a href="https://github.com/qomarhsn/zenbrowser-dnfrepo">Repository automation<span>RPM packaging, release recovery, and DNF repository publication</span></a>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container-page">
+      <div class="footer-row">
+        <span>© <span id="year">2026</span> Qomarul Hasan</span>
+        <span>Zen Browser DNF Repository</span>
+      </div>
+      <p class="footer-note">
+        This repository’s automation, packaging, scripts, web pages, and documents are MIT licensed.
+        Zen Browser itself is separately licensed under MPL-2.0. Repository packaging does not change upstream licensing.
+      </p>
     </div>
+  </footer>
+
+  <noscript>Copy buttons require JavaScript. All commands remain visible and selectable.</noscript>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var root = document.documentElement;
+      var timers = new WeakMap();
+      var nativeCommands = "CommandEvent" in window;
+
+      function updateThemeControl() {
+        var button = document.querySelector("[data-theme-toggle]");
+        if (!button) return;
+        var light = root.dataset.theme === "light";
+        button.textContent = light ? "Dark" : "Light";
+        button.title = light ? "Switch to dark theme" : "Switch to light theme";
+      }
+
+      function setTheme(theme) {
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.content = theme === "light" ? "#ffffff" : "#000000";
+        try { localStorage.setItem("zen-browser-dnfrepo-theme", theme); } catch (e) { /* in-memory toggle still works */ }
+        updateThemeControl();
+      }
+
+      function report(button, ok) {
+        var message = ok ? "Copied" : "Copy failed";
+        var container = button.closest(".code-block, .copy-block, .hero-panel");
+        var tip = container && container.querySelector(".copy-status");
+        clearTimeout(timers.get(button));
+        button.removeAttribute("data-copied");
+        button.removeAttribute("data-failed");
+        if (tip) tip.textContent = "";
+        button.setAttribute(ok ? "data-copied" : "data-failed", "");
+        if (tip) {
+          window.requestAnimationFrame(function () { tip.textContent = message; });
+        }
+        timers.set(button, window.setTimeout(function () {
+          button.removeAttribute("data-copied");
+          button.removeAttribute("data-failed");
+          if (tip) tip.textContent = "";
+        }, 2000));
+      }
+
+      function legacyCopy(text) {
+        var previousFocus = document.activeElement;
+        var field = document.createElement("textarea");
+        field.value = text;
+        field.setAttribute("readonly", "");
+        field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
+        document.body.appendChild(field);
+        field.select();
+        try {
+          return document.execCommand("copy");
+        } finally {
+          field.remove();
+          if (previousFocus && typeof previousFocus.focus === "function") {
+            previousFocus.focus({ preventScroll: true });
+          }
+        }
+      }
+
+      async function copy(button, target, command) {
+        var text = target.matches("input, textarea") ? target.value : target.innerText.trim();
+        if (!text) return;
+        var ok = false;
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("Clipboard unavailable");
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        } catch (e) {
+          try { ok = legacyCopy(text); } catch (e2) { ok = false; }
+        }
+        report(button, ok);
+      }
+
+      document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          setTheme(root.dataset.theme === "light" ? "dark" : "light");
+        });
+      });
+
+      if (nativeCommands) {
+        document.addEventListener("command", function (event) {
+          if (event.command.indexOf("--copy") !== 0) return;
+          var target = document.getElementById(event.source.getAttribute("commandfor"));
+          if (target) copy(event.source, target, event.command);
+        }, true);
+      } else {
+        document.addEventListener("click", function (event) {
+          var target = event.target;
+          var button = target && target.closest ? target.closest("button[command^='--copy']") : null;
+          if (!button || event.defaultPrevented) return;
+          var source = document.getElementById(button.getAttribute("commandfor"));
+          if (source) copy(button, source, button.getAttribute("command"));
+        });
+      }
+
+      var year = document.getElementById("year");
+      if (year) year.textContent = String(new Date().getFullYear());
+      updateThemeControl();
+    })();
+  </script>
 </body>
 </html>

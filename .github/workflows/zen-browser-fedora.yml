@@ -9,10 +9,14 @@ on:
     - cron: "0 0 * * *"
 
 permissions:
-  contents: write # needed to push last_built_version.txt and create releases
+  contents: write # needed to create releases
   pages: write # needed to deploy to GitHub Pages
   id-token: write # needed by actions/deploy-pages
   actions: read # needed to access workflow data
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   REPO_OWNER: ${{ github.repository_owner }}
@@ -26,24 +30,71 @@ env:
   CUSTOM_DOMAIN: zenbrowser-dnfrepo.qomarhsn.com
 
 jobs:
-  build-and-deploy:
-    name: Build RPMs per architecture
+  check-for-update:
+    name: Check for a new upstream release
+    runs-on: ubuntu-latest
+    outputs:
+      has_update: ${{ steps.check.outputs.has_update }}
+      latest_tag: ${{ steps.latest.outputs.tag }}
+      release_json: ${{ steps.latest.outputs.release_json }}
+
+    steps:
+      # Query upstream once for the whole pipeline, rather than once per arch.
+      - name: Fetch latest Zen Browser upstream release
+        id: latest
+        run: |
+          set -euo pipefail
+          api_url="https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest"
+          json=$(curl -fsSL "$api_url" | jq -c '.')
+          tag=$(echo "$json" | jq -r '.tag_name')
+
+          if [ -z "$tag" ] || [ "$tag" = "null" ]; then
+            echo "Could not determine latest upstream tag" >&2
+            exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release_json=$json" >> "$GITHUB_OUTPUT"
+
+      - name: Determine if rebuild is needed
+        id: check
+        run: |
+          set -euo pipefail
+
+          upstream_latest="${{ steps.latest.outputs.tag }}"
+
+          # Compare only against published releases; drafts are ignored by
+          # GitHub's releases/latest endpoint.
+          self_api_url="https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest"
+          self_json=$(curl -fsSL "$self_api_url" || echo '{}')
+          self_tag=$(echo "$self_json" | jq -r '.tag_name // ""')
+
+          echo "Last built (from this repo's latest release): '${self_tag}'"
+          echo "Latest upstream: '${upstream_latest}'"
+
+          if [ -n "$self_tag" ] && [ "$self_tag" = "$upstream_latest" ]; then
+            echo "has_update=false" >> "$GITHUB_OUTPUT"
+            echo "No new release. Skipping build."
+          else
+            echo "has_update=true" >> "$GITHUB_OUTPUT"
+            echo "New release detected."
+          fi
+
+  build-rpm:
+    name: Build RPM (${{ matrix.arch }})
+    needs: check-for-update
+    if: needs.check-for-update.outputs.has_update == 'true'
     runs-on: ubuntu-latest
     container: fedora:42
     strategy:
       fail-fast: false
       matrix:
         arch: [x86_64, aarch64]
-    outputs:
-      new_release: ${{ steps.check.outputs.no_change == 'false' }}
-      latest_tag: ${{ steps.latest.outputs.tag }}
     env:
       CURRENT_ARCH: ${{ matrix.arch }}
+      LATEST_TAG: ${{ needs.check-for-update.outputs.latest_tag }}
 
     steps:
-      # ------------------------------------------------------------
-      # Checkout repository (we will read/write last_built_version.txt)
-      # ------------------------------------------------------------
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -62,6 +113,10 @@ jobs:
       # Import and setup GPG key for signing
       # ------------------------------------------------------------
       - name: Import GPG key for signing
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
           set -euo pipefail
 
@@ -79,19 +134,19 @@ jobs:
           chmod 600 ~/.gnupg/gpg.conf
 
           # Create secure passphrase file (never exposed in logs)
-          echo "${{ secrets.GPG_PASSPHRASE }}" > /tmp/gpg-passphrase
+          printf '%s\n' "$GPG_PASSPHRASE" > /tmp/gpg-passphrase
           chmod 600 /tmp/gpg-passphrase
 
           # Import the private key
-          echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
 
           # Trust the key ultimately (get full fingerprint first)
-          FINGERPRINT=$(gpg --list-secret-keys --with-colons ${{ secrets.GPG_KEY_ID }} | grep fpr | head -1 | cut -d: -f10)
+          FINGERPRINT=$(gpg --list-secret-keys --with-colons "$GPG_KEY_ID" | grep fpr | head -1 | cut -d: -f10)
           echo "$FINGERPRINT:6:" | gpg --import-ownertrust
 
           # Verify the key ID matches expected value
-          if ! gpg --list-secret-keys ${{ secrets.GPG_KEY_ID }} > /dev/null 2>&1; then
-            echo "ERROR: GPG key ID ${{ secrets.GPG_KEY_ID }} not found after import"
+          if ! gpg --list-secret-keys "$GPG_KEY_ID" > /dev/null 2>&1; then
+            echo "ERROR: GPG key ID not found after import"
             exit 1
           fi
 
@@ -104,75 +159,35 @@ jobs:
       # Configure RPM signing macros
       # ------------------------------------------------------------
       - name: Configure RPM signing
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
         run: |
           set -euo pipefail
           # Create .rpmmacros file with secure passphrase file reference
-          cat > ~/.rpmmacros << EOF
-          %_signature gpg
-          %_gpg_name ${{ secrets.GPG_KEY_ID }}
-          %_gpgbin /usr/bin/gpg
-          %__gpg_sign_cmd %{__gpg} gpg --batch --verbose --no-armor --pinentry-mode loopback --passphrase-file /tmp/gpg-passphrase -u "%{_gpg_name}" -sbo %{__signature_filename} --digest-algo sha256 %{__plaintext_filename}
-          EOF
+          {
+            printf '%s\n' '%_signature gpg'
+            printf '%s %s\n' '%_gpg_name' "$GPG_KEY_ID"
+            printf '%s\n' '%_gpgbin /usr/bin/gpg'
+            printf '%s\n' '%__gpg_sign_cmd %{__gpg} gpg --batch --verbose --no-armor --pinentry-mode loopback --passphrase-file /tmp/gpg-passphrase -u "%{_gpg_name}" -sbo %{__signature_filename} --digest-algo sha256 %{__plaintext_filename}'
+          } > ~/.rpmmacros
 
           # Also set environment variables for rpm command
-          echo "GPG_NAME=${{ secrets.GPG_KEY_ID }}" >> $GITHUB_ENV
-
-      # ------------------------------------------------------------
-      # Get latest upstream release tag from GitHub API
-      # ------------------------------------------------------------
-      - name: Fetch latest Zen Browser upstream release
-        id: latest
-        run: |
-          set -euo pipefail
-          api_url="https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest"
-          json=$(curl -fsSL "$api_url")
-          tag=$(echo "$json" | jq -r '.tag_name')
-          # Normalize tag if needed; we keep as-is to match upstream asset naming and for the RPM version
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          # Store the JSON for later consumption (links, notes, etc.)
-          echo "$json" > upstream_latest.json
-
-      # ------------------------------------------------------------
-      # Compare upstream latest tag with this repo's latest release tag
-      # If equal -> skip subsequent work
-      # ------------------------------------------------------------
-      - name: Determine if rebuild is needed
-        id: check
-        run: |
-          set -euo pipefail
-
-          upstream_latest="${{ steps.latest.outputs.tag }}"
-
-          # Fetch latest release from this repository (may not exist yet)
-          self_api_url="https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest"
-          self_json=$(curl -fsSL "$self_api_url" || echo '{}')
-          self_tag=$(echo "$self_json" | jq -r '.tag_name // ""')
-
-          echo "Last built (from this repo's latest release): '${self_tag}'"
-          echo "Latest upstream: '${upstream_latest}'"
-
-          if [ -n "$self_tag" ] && [ "$self_tag" = "$upstream_latest" ]; then
-            echo "no_change=true" >> "$GITHUB_OUTPUT"
-            echo "No new release. Skipping build."
-          else
-            echo "no_change=false" >> "$GITHUB_OUTPUT"
-            echo "New release detected."
-          fi
+          printf 'GPG_NAME=%s\n' "$GPG_KEY_ID" >> "$GITHUB_ENV"
 
       # ------------------------------------------------------------
       # Prepare rpmbuild tree and download upstream binaries per arch
       # ------------------------------------------------------------
       - name: Prepare build workspace
-        if: steps.check.outputs.no_change == 'false'
         run: |
           set -euo pipefail
           mkdir -p work/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
           mkdir -p "$PAGES_DIR"
           # Snapshot the latest tag for scripting
-          echo "${{ steps.latest.outputs.tag }}" > work/LATEST_TAG
+          echo "$LATEST_TAG" > work/LATEST_TAG
 
-      - name: Download upstream tarballs for all architectures
-        if: steps.check.outputs.no_change == 'false'
+      - name: Download upstream tarballs for current architecture
+        env:
+          RELEASE_JSON: ${{ needs.check-for-update.outputs.release_json }}
         run: |
           set -euo pipefail
           # Download tarball for current architecture only
@@ -181,10 +196,10 @@ jobs:
             aarch64) asset="zen.linux-aarch64.tar.xz" ;;
             *) echo "Unsupported arch: $CURRENT_ARCH" && exit 1 ;;
           esac
-          url=$(jq -r --arg name "$asset" '.assets[] | select(.name==$name) | .browser_download_url' upstream_latest.json)
+          url=$(echo "$RELEASE_JSON" | jq -r --arg name "$asset" '.assets[] | select(.name==$name) | .browser_download_url' | head -n1)
           if [ -z "$url" ] || [ "$url" = "null" ]; then
             echo "Failed to find asset URL for $asset in upstream release. Available assets:" >&2
-            jq -r '.assets[].name' upstream_latest.json >&2
+            echo "$RELEASE_JSON" | jq -r '.assets[].name' >&2
             exit 1
           fi
           echo "Downloading $url"
@@ -201,7 +216,6 @@ jobs:
       # - Uses upstream tag as version (strip leading 'v' for RPM version)
       # ------------------------------------------------------------
       - name: Create desktop/launcher and RPM spec file
-        if: steps.check.outputs.no_change == 'false'
         run: |
           set -euo pipefail
           latest_tag=$(cat work/LATEST_TAG)
@@ -275,7 +289,7 @@ jobs:
           LAUNCH
           chmod +x work/rpmbuild/SOURCES/zen-browser-launcher.sh
 
-          cat > work/rpmbuild/SPECS/${PACKAGE_NAME}.spec << 'EOF'
+          cat > work/rpmbuild/SPECS/"${PACKAGE_NAME}".spec << 'EOF'
           %global _build_id_links none
 
           Name:           zen-browser
@@ -358,10 +372,12 @@ jobs:
       # Build RPMs for both architectures
       # ------------------------------------------------------------
       - name: Build RPMs
-        if: steps.check.outputs.no_change == 'false'
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          latest_tag=$(cat work/LATEST_TAG)
           rpm_version=$(cat work/RPM_VERSION)
 
           # Build RPM for current architecture
@@ -399,41 +415,40 @@ jobs:
           export GNUPGHOME=$HOME/.gnupg
 
           # Ensure GPG directory exists and has correct permissions
-          mkdir -p $HOME/.gnupg
-          chmod 700 $HOME/.gnupg
+          mkdir -p "$HOME/.gnupg"
+          chmod 700 "$HOME/.gnupg"
 
           # Re-import private key to ensure it exists in this step
-          echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
 
           # Recreate passphrase file if it doesn't exist (in case of step isolation)
           if [ ! -f /tmp/gpg-passphrase ]; then
-            echo "${{ secrets.GPG_PASSPHRASE }}" > /tmp/gpg-passphrase
+            printf '%s\n' "$GPG_PASSPHRASE" > /tmp/gpg-passphrase
             chmod 600 /tmp/gpg-passphrase
           fi
 
           # Import public key into RPM database for verification
-          gpg --armor --export ${{ secrets.GPG_KEY_ID }} > /tmp/pubkey.asc
+          gpg --armor --export "$GPG_KEY_ID" > /tmp/pubkey.asc
           rpm --import /tmp/pubkey.asc
 
-          for rpm_file in $(find work/rpmbuild/RPMS -name "*.rpm"); do
+          while IFS= read -r -d '' rpm_file; do
             echo "Signing: $rpm_file"
             # Use rpm --addsign with secure passphrase file
-            GNUPGHOME=$HOME/.gnupg \
-            rpm --define "_gpg_name ${{ secrets.GPG_KEY_ID }}" \
+            GNUPGHOME="$HOME/.gnupg" \
+            rpm --define "_gpg_name $GPG_KEY_ID" \
                 --define "_signature gpg" \
                 --define "__gpg_sign_cmd %{__gpg} gpg --batch --no-armor --pinentry-mode loopback --passphrase-file /tmp/gpg-passphrase -u %{_gpg_name} -sbo %{__signature_filename} --digest-algo sha256 %{__plaintext_filename}" \
                 --addsign "$rpm_file"
-            
+
             # Verify signature
             echo "Verifying signature for: $rpm_file"
             rpm -K "$rpm_file"
-          done
+          done < <(find work/rpmbuild/RPMS -name "*.rpm" -print0)
 
       # ------------------------------------------------------------
       # Assemble DNF repository and generate metadata
       # ------------------------------------------------------------
       - name: Upload RPM artifacts for this architecture
-        if: steps.check.outputs.no_change == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: rpm-${{ env.CURRENT_ARCH }}
@@ -461,8 +476,8 @@ jobs:
     name: Aggregate RPMs, build repo, and release
     runs-on: ubuntu-latest
     container: fedora:42
-    needs: build-and-deploy
-    if: needs.build-and-deploy.outputs.new_release == 'true'
+    needs: [check-for-update, build-rpm]
+    if: needs.check-for-update.outputs.has_update == 'true'
     env:
       PAGES_DIR: public
     steps:
@@ -479,19 +494,23 @@ jobs:
       - name: Install createrepo_c and GPG
         run: |
           set -euo pipefail
-          dnf -y install createrepo_c gnupg2 curl jq
+          dnf -y install createrepo_c gnupg2 curl jq gh
 
       # ------------------------------------------------------------
       # Import GPG key for metadata signing
       # ------------------------------------------------------------
       - name: Import GPG key for metadata signing
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          
+
           # Configure GPG directory and permissions
           mkdir -p ~/.gnupg
           chmod 700 ~/.gnupg
-          
+
           # Configure GPG for non-interactive use
           cat > ~/.gnupg/gpg.conf << EOF
           pinentry-mode loopback
@@ -500,24 +519,24 @@ jobs:
           no-secmem-warning
           EOF
           chmod 600 ~/.gnupg/gpg.conf
-          
+
           # Create secure passphrase file
-          echo "${{ secrets.GPG_PASSPHRASE }}" > /tmp/gpg-passphrase
+          printf '%s\n' "$GPG_PASSPHRASE" > /tmp/gpg-passphrase
           chmod 600 /tmp/gpg-passphrase
-          
+
           # Import the private key
-          echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
-          
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+
           # Trust the key ultimately
-          FINGERPRINT=$(gpg --list-secret-keys --with-colons ${{ secrets.GPG_KEY_ID }} | grep fpr | head -1 | cut -d: -f10)
+          FINGERPRINT=$(gpg --list-secret-keys --with-colons "$GPG_KEY_ID" | grep fpr | head -1 | cut -d: -f10)
           echo "$FINGERPRINT:6:" | gpg --import-ownertrust
-          
+
           # Verify key import
-          if ! gpg --list-secret-keys ${{ secrets.GPG_KEY_ID }} > /dev/null 2>&1; then
-            echo "ERROR: GPG key ID ${{ secrets.GPG_KEY_ID }} not found after import"
+          if ! gpg --list-secret-keys "$GPG_KEY_ID" > /dev/null 2>&1; then
+            echo "ERROR: GPG key ID not found after import"
             exit 1
           fi
-          
+
           echo "GPG key imported successfully for metadata signing"
 
       - name: Prepare public repo directory and copy RPMs
@@ -536,6 +555,9 @@ jobs:
           ls -la "$PAGES_DIR/repodata"
 
       - name: Sign repository metadata
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
 
@@ -543,7 +565,7 @@ jobs:
           # Note: The file public/RPM-GPG-KEY-zen-browser is already in PAGES_DIR after checkout
           # since PAGES_DIR=public, so no need to copy
           
-          EXPORTED_FP=$(gpg --armor --export ${{ secrets.GPG_KEY_ID }} | gpg --with-colons --import-options show-only --import 2>/dev/null | grep fpr | head -1 | cut -d: -f10)
+          EXPORTED_FP=$(gpg --armor --export "$GPG_KEY_ID" | gpg --with-colons --import-options show-only --import 2>/dev/null | grep fpr | head -1 | cut -d: -f10)
           STATIC_FP=$(gpg --with-colons --import-options show-only --import < "$PAGES_DIR/RPM-GPG-KEY-zen-browser" 2>/dev/null | grep fpr | head -1 | cut -d: -f10)
           
           if [ "$EXPORTED_FP" != "$STATIC_FP" ]; then
@@ -577,8 +599,28 @@ jobs:
         with:
           path: ${{ env.PAGES_DIR }}
 
-      - name: Deploy to GitHub Pages
-        id: deploy
+      - name: Deploy to GitHub Pages (attempt 1)
+        id: pages_1
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Wait before Pages retry 1
+        if: steps.pages_1.outcome == 'failure'
+        run: sleep 15
+
+      - name: Deploy to GitHub Pages (attempt 2)
+        id: pages_2
+        if: steps.pages_1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Wait before Pages retry 2
+        if: steps.pages_2.outcome == 'failure'
+        run: sleep 15
+
+      - name: Deploy to GitHub Pages (attempt 3)
+        id: pages_3
+        if: steps.pages_2.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       # ------------------------------------------------------------
@@ -597,51 +639,54 @@ jobs:
           echo "Sensitive data cleaned up"
 
       - name: Create GitHub Release with instructions
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.build-and-deploy.outputs.latest_tag }}
-          name: Zen Browser ${{ needs.build-and-deploy.outputs.latest_tag }}
-          body: |
-            ## Changelog
-
-            See upstream release: [zen-browser/desktop@${{ needs.build-and-deploy.outputs.latest_tag }}](https://github.com/${{ env.UPSTREAM_REPO }}/releases/tag/${{ needs.build-and-deploy.outputs.latest_tag }})
-
-            ## Installation
-
-            ### Import GPG Key (Required)
-            ```bash
-            sudo rpm --import https://${{ env.CUSTOM_DOMAIN }}/RPM-GPG-KEY-zen-browser
-            ```
-
-            ### Add repository
-            ```bash
-            sudo tee /etc/yum.repos.d/zen-browser.repo > /dev/null << 'REPO'
-            [zen-browser]
-            name=Zen Browser
-            baseurl=https://${{ env.CUSTOM_DOMAIN }}/
-            enabled=1
-            gpgcheck=1
-            repo_gpgcheck=1
-            gpgkey=https://${{ env.CUSTOM_DOMAIN }}/RPM-GPG-KEY-zen-browser
-            skip_if_unavailable=True
-            metadata_expire=6h
-            REPO
-            ```
-
-            ### Install
-            ```bash
-            sudo dnf clean all
-            sudo dnf update -y
-            sudo dnf install -y zen-browser
-            ```
-
-            **🔒 This release includes GPG-signed packages and repository metadata for enhanced security.**
-
-            Full instructions: **[zenbrowser-dnfrepo.qomarhsn.com](https://${{ env.CUSTOM_DOMAIN }})**
-
-          draft: false
-          prerelease: false
-          files: |
-            public/*.rpm
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TAG_NAME: ${{ needs.check-for-update.outputs.latest_tag }}
+          RELEASE_TITLE: Zen Browser ${{ needs.check-for-update.outputs.latest_tag }}
+          RELEASE_NOTES_FILE: ${{ runner.temp }}/zen-browser-release-notes.md
+          RELEASE_TARGET: ${{ github.sha }}
+          ASSETS_DIR: ${{ env.PAGES_DIR }}
+          MAX_ATTEMPTS: "3"
+          RETRY_DELAY: "15"
+        run: |
+          cat > "$RELEASE_NOTES_FILE" <<RELEASE_NOTES
+          ## Changelog
+
+          See upstream release: [zen-browser/desktop@${TAG_NAME}](https://github.com/${UPSTREAM_REPO}/releases/tag/${TAG_NAME})
+
+          ## Installation
+
+          ### Import GPG Key (Required)
+          \`\`\`bash
+          sudo rpm --import https://${CUSTOM_DOMAIN}/RPM-GPG-KEY-zen-browser
+          \`\`\`
+
+          ### Add repository
+          \`\`\`bash
+          sudo tee /etc/yum.repos.d/zen-browser.repo > /dev/null << 'REPO'
+          [zen-browser]
+          name=Zen Browser
+          baseurl=https://${CUSTOM_DOMAIN}/
+          enabled=1
+          gpgcheck=1
+          repo_gpgcheck=1
+          gpgkey=https://${CUSTOM_DOMAIN}/RPM-GPG-KEY-zen-browser
+          skip_if_unavailable=True
+          metadata_expire=6h
+          REPO
+          \`\`\`
+
+          ### Install
+          \`\`\`bash
+          sudo dnf clean all
+          sudo dnf update -y
+          sudo dnf install -y zen-browser
+          \`\`\`
+
+          **🔒 This release includes GPG-signed packages and repository metadata for enhanced security.**
+
+          Full instructions: **[zenbrowser-dnfrepo.qomarhsn.com](https://${CUSTOM_DOMAIN})**
+          RELEASE_NOTES
+
+          bash .github/scripts/publish-release.sh
