@@ -42,10 +42,11 @@ jobs:
       # Query upstream once for the whole pipeline, rather than once per arch.
       - name: Fetch latest Zen Browser upstream release
         id: latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          api_url="https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest"
-          json=$(curl -fsSL "$api_url" | jq -c '.')
+          json=$(gh api "repos/${UPSTREAM_REPO}/releases/latest" | jq -c '.')
           tag=$(echo "$json" | jq -r '.tag_name')
 
           if [ -z "$tag" ] || [ "$tag" = "null" ]; then
@@ -58,6 +59,8 @@ jobs:
 
       - name: Determine if rebuild is needed
         id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
 
@@ -65,8 +68,7 @@ jobs:
 
           # Compare only against published releases; drafts are ignored by
           # GitHub's releases/latest endpoint.
-          self_api_url="https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest"
-          self_json=$(curl -fsSL "$self_api_url" || echo '{}')
+          self_json=$(gh api "repos/${REPO_OWNER}/${REPO_NAME}/releases/latest" || echo '{}')
           self_tag=$(echo "$self_json" | jq -r '.tag_name // ""')
 
           echo "Last built (from this repo's latest release): '${self_tag}'"
