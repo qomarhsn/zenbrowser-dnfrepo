@@ -125,6 +125,7 @@ release_delete_state() {
 
 create_draft() {
     gh release create "$TAG_NAME" \
+        -R "$GITHUB_REPOSITORY" \
         --draft \
         --prerelease=false \
         --title "$RELEASE_TITLE" \
@@ -340,12 +341,12 @@ shopt -u nullglob
 [ "${#aarch64_files[@]}" -eq 1 ] || fail "expected one aarch64 RPM, found ${#aarch64_files[@]}"
 
 release_assets() {
-    gh release view "$TAG_NAME" --json assets
+    gh release view "$TAG_NAME" -R "$GITHUB_REPOSITORY" --json assets
 }
 
 release_is_published() {
     local state
-    state=$(gh release view "$TAG_NAME" --json isDraft,isPrerelease) || return 1
+    state=$(gh release view "$TAG_NAME" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease) || return 1
     [ "$(jq -r '.isDraft' <<< "$state")" = false ] && \
         [ "$(jq -r '.isPrerelease' <<< "$state")" = false ]
 }
@@ -366,7 +367,7 @@ release_contains_all_rpms() {
     done
 }
 
-if ! retry upload-rpms gh release upload "$TAG_NAME" "${rpm_files[@]}" --clobber; then
+if ! retry upload-rpms gh release upload "$TAG_NAME" "${rpm_files[@]}" --clobber -R "$GITHUB_REPOSITORY"; then
 
     # A failed upload response does not prove that no server-side write
     # occurred. Inspect actual assets before retrying or failing.
@@ -384,7 +385,7 @@ if ! release_contains_all_rpms "$assets_json"; then
     fail "uploaded release is missing one or more required RPM assets"
 fi
 
-if ! retry publish-release gh release edit "$TAG_NAME" --draft=false --prerelease=false; then
+if ! retry publish-release gh release edit "$TAG_NAME" -R "$GITHUB_REPOSITORY" --draft=false --prerelease=false; then
     if ! retry release-is-published release_is_published; then
         fail "could not publish release for tag $TAG_NAME"
     fi
