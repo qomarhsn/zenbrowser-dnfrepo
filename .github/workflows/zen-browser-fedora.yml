@@ -98,7 +98,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -451,7 +451,7 @@ jobs:
       # Assemble DNF repository and generate metadata
       # ------------------------------------------------------------
       - name: Upload RPM artifacts for this architecture
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rpm-${{ env.CURRENT_ARCH }}
           path: work/rpmbuild/RPMS
@@ -484,12 +484,12 @@ jobs:
       PAGES_DIR: public
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Download RPM artifacts (all architectures)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: aggregated-rpms
 
@@ -592,18 +592,18 @@ jobs:
           ls -la "$PAGES_DIR/repodata/repomd.xml.asc"
 
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
         with:
           enablement: true
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ env.PAGES_DIR }}
 
       - name: Deploy to GitHub Pages (attempt 1)
         id: pages_1
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
 
       - name: Wait before Pages retry 1
@@ -613,7 +613,7 @@ jobs:
       - name: Deploy to GitHub Pages (attempt 2)
         id: pages_2
         if: steps.pages_1.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
 
       - name: Wait before Pages retry 2
@@ -623,7 +623,7 @@ jobs:
       - name: Deploy to GitHub Pages (attempt 3)
         id: pages_3
         if: steps.pages_2.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
       # ------------------------------------------------------------
       # Security cleanup: Remove sensitive data
